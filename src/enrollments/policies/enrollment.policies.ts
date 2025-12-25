@@ -1,6 +1,6 @@
 import {
-  BadRequestException,
   ConflictException,
+  BadRequestException,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -25,17 +25,19 @@ export async function assertStudentExists(
   if (!s) throw new NotFoundException('O`quvchi topilmadi');
 }
 
-export async function assertNoDuplicateActive(
+export async function assertNoDuplicateEnrollment(
   prisma: PrismaClient,
   studentId: string,
   groupId: string,
 ) {
   const exists = await prisma.enrollment.findFirst({
-    where: { studentId, groupId, status: 'ACTIVE' as any },
+    where: { studentId, groupId },
     select: { id: true },
   });
   if (exists)
-    throw new ConflictException('Bu o`quvchi ushbu guruhda allaqachon ACTIVE');
+    throw new ConflictException(
+      'Bu o`quvchi ushbu guruhga allaqachon biriktirilgan',
+    );
 }
 
 export async function assertGroupHasFreeSeat(
@@ -47,10 +49,9 @@ export async function assertGroupHasFreeSeat(
       where: { id: groupId },
       select: { capacity: true },
     }),
-    prisma.enrollment.count({ where: { groupId, status: 'ACTIVE' as any } }),
+    prisma.enrollment.count({ where: { groupId, status: 'ACTIVE' } }),
   ]);
   if (!g) throw new NotFoundException('Guruh topilmadi');
-  if (activeCount >= g.capacity) {
+  if (activeCount >= g.capacity)
     throw new BadRequestException('Guruh to`la (capacity limitiga yetgan)');
-  }
 }

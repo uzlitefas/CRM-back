@@ -1,19 +1,15 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { FinanceService } from 'src/finance/finance.service';
 import { CreateEnrollmentDto } from './dto/create-enrollment.dto';
 import { UpdateEnrollmentDto } from './dto/update-enrollment.dto';
 import { QueryEnrollmentDto } from './dto/query-enrollment.dto';
 import {
-  assertGroupActive,
-  assertGroupHasFreeSeat,
-  assertNoDuplicateActive,
   assertStudentExists,
+  assertGroupActive,
+  assertNoDuplicateEnrollment,
+  assertGroupHasFreeSeat,
 } from './policies/enrollment.policies';
-import { PrismaService } from '../../prisma/prisma.service';
-import { FinanceService } from 'src/finance/finance.service';
 
 @Injectable()
 export class EnrollmentsService {
@@ -22,16 +18,14 @@ export class EnrollmentsService {
     private readonly financeService: FinanceService,
   ) {}
 
-  // CREATE: studentni guruhga qo'shish
   async create(dto: CreateEnrollmentDto) {
     await assertStudentExists(this.prisma, dto.studentId);
     await assertGroupActive(this.prisma, dto.groupId);
-    await assertNoDuplicateActive(this.prisma, dto.studentId, dto.groupId);
+    await assertNoDuplicateEnrollment(this.prisma, dto.studentId, dto.groupId);
     await assertGroupHasFreeSeat(this.prisma, dto.groupId);
 
     const joinDate = dto.joinDate ? new Date(dto.joinDate) : new Date();
 
-    // Yaratish (transactionda)
     const enrollment = await this.prisma.enrollment.create({
       data: {
         studentId: dto.studentId,
@@ -41,7 +35,6 @@ export class EnrollmentsService {
       },
     });
 
-    // 🔥 YANGI CHAQRUV: Enroll ID emas, student + group + joinDate
     await this.financeService.createInitialTuitionChargeForEnrollment({
       studentId: enrollment.studentId,
       groupId: enrollment.groupId,
@@ -51,10 +44,8 @@ export class EnrollmentsService {
     return enrollment;
   }
 
-  // LIST
   async findAll(q: QueryEnrollmentDto) {
     const { studentId, groupId, status, from, to, page = 1, limit = 10 } = q;
-
     const where: any = {};
     if (studentId) where.studentId = studentId;
     if (groupId) where.groupId = groupId;
@@ -84,6 +75,7 @@ export class EnrollmentsService {
       }),
       this.prisma.enrollment.count({ where }),
     ]);
+
     const student = items.map((e) => ({
       id: e.id,
       status: e.status,
@@ -104,7 +96,6 @@ export class EnrollmentsService {
     };
   }
 
-  // GET ONE
   async findOne(id: string) {
     const e = await this.prisma.enrollment.findUnique({
       where: { id },
@@ -112,9 +103,7 @@ export class EnrollmentsService {
         student: {
           select: {
             id: true,
-            user: {
-              select: { firstName: true, lastName: true, phone: true },
-            },
+            user: { select: { firstName: true, lastName: true, phone: true } },
             dateOfBirth: true,
           },
         },
@@ -125,28 +114,26 @@ export class EnrollmentsService {
     return e;
   }
 
-  // UPDATE: status/leaveDate
   async update(id: string, dto: UpdateEnrollmentDto) {
     const prev = await this.prisma.enrollment.findUnique({ where: { id } });
     if (!prev) throw new NotFoundException('Enrollment topilmadi');
 
-    // LEFT bo'layotgan bo'lsa leaveDate talab qilamiz (yoki avtomatik now)
     let leaveDate = dto.leaveDate ? new Date(dto.leaveDate) : prev.leaveDate;
-    if (dto.status === 'LEFT' && !leaveDate) {
-      leaveDate = new Date();
-    }
+    if (dto.status === 'LEFT' && !leaveDate) leaveDate = new Date();
+
     if (dto.status === 'ACTIVE' && prev.status !== 'ACTIVE') {
       await assertGroupActive(this.prisma, prev.groupId);
-      await assertNoDuplicateActive(this.prisma, prev.studentId, prev.groupId);
+      await assertNoDuplicateEnrollment(
+        this.prisma,
+        prev.studentId,
+        prev.groupId,
+      );
       await assertGroupHasFreeSeat(this.prisma, prev.groupId);
     }
 
     const updated = await this.prisma.enrollment.update({
       where: { id },
-      data: {
-        status: dto.status ?? prev.status,
-        leaveDate,
-      },
+      data: { status: dto.status ?? prev.status, leaveDate },
     });
 
     return updated;

@@ -1,11 +1,12 @@
+// enrollments.controller.ts
 import {
-  Body,
   Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
   Post,
+  Get,
+  Patch,
+  Delete,
+  Body,
+  Param,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -22,34 +23,30 @@ import { Role } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class EnrollmentsController {
   constructor(private readonly enrollmentsService: EnrollmentsService) {}
-
-  @Post()
-  @Roles(Role.ADMIN, Role.MANAGER)
-  create(@Body() dto: CreateEnrollmentDto) {
+  @Post() @Roles(Role.ADMIN, Role.MANAGER) create(
+    @Body() dto: CreateEnrollmentDto,
+  ) {
     return this.enrollmentsService.create(dto);
   }
-
-  @Get()
-  @Roles(Role.ADMIN, Role.MANAGER)
-  findAll(@Query() q: QueryEnrollmentDto) {
+  @Get() @Roles(Role.ADMIN, Role.MANAGER) findAll(
+    @Query() q: QueryEnrollmentDto,
+  ) {
     return this.enrollmentsService.findAll(q);
   }
-
-  @Get(':id')
-  @Roles(Role.ADMIN, Role.MANAGER)
-  findOne(@Param('id') id: string) {
+  @Get(':id') @Roles(Role.ADMIN, Role.MANAGER) findOne(
+    @Param('id') id: string,
+  ) {
     return this.enrollmentsService.findOne(id);
   }
-
-  @Patch(':id')
-  @Roles(Role.ADMIN, Role.MANAGER)
-  update(@Param('id') id: string, @Body() dto: UpdateEnrollmentDto) {
+  @Patch(':id') @Roles(Role.ADMIN, Role.MANAGER) update(
+    @Param('id') id: string,
+    @Body() dto: UpdateEnrollmentDto,
+  ) {
     return this.enrollmentsService.update(id, dto);
   }
-
-  @Delete(':id')
-  @Roles(Role.ADMIN, Role.MANAGER)
-  remove(@Param('id') id: string) {
+  @Delete(':id') @Roles(Role.ADMIN, Role.MANAGER) remove(
+    @Param('id') id: string,
+  ) {
     return this.enrollmentsService.remove(id);
   }
 }
