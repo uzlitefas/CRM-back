@@ -1,3 +1,4 @@
+// policies/enrollment.policies.ts
 import {
   ConflictException,
   BadRequestException,
@@ -29,9 +30,14 @@ export async function assertNoDuplicateEnrollment(
   prisma: PrismaClient,
   studentId: string,
   groupId: string,
+  excludeId?: string,
 ) {
   const exists = await prisma.enrollment.findFirst({
-    where: { studentId, groupId },
+    where: {
+      studentId,
+      groupId,
+      id: excludeId ? { not: excludeId } : undefined,
+    },
     select: { id: true },
   });
   if (exists)
