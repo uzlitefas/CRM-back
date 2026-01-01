@@ -31,7 +31,7 @@ async function bootstrap() {
   // 🔹 CORS (TO‘G‘RI VA BITTA)
   const allowedOrigins = [
     'http://localhost:5173',
-    'vercel url uchun',
+    'https://crm-front-beige.vercel.app',
   ];
 
   app.enableCors({
